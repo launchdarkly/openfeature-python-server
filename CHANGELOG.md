@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/launchdarkly/openfeature-python-server/compare/0.10.0...0.10.1) (2026-12-17)
+
+
+### Documentation
+
+* Add initialization section to README ([#88](https://github.com/launchdarkly/openfeature-python-server/issues/88)) ([610dc1d](https://github.com/launchdarkly/openfeature-python-server/commit/610dc1db4d025b73543a4046f82b586d28424347))
+
 ## [0.10.0](https://github.com/launchdarkly/openfeature-python-server/compare/0.9.1...0.10.0) (2026-11-17)
 
 
