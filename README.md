@@ -71,13 +71,45 @@ api.set_provider(openfeature_provider)
 # Refer to OpenFeature documentation for getting a client and performing evaluations.
 ```
 
-The optional `start_wait` parameter is the number of seconds to wait for a successful connection to LaunchDarkly, matching the same parameter of the LaunchDarkly SDK's `LDClient`, and defaulting to the same five seconds. A positive value bounds the whole of initialization: the provider constructor blocks for up to that long, and OpenFeature initialization then completes immediately, reporting a failed initialization if the client did not become ready in time. Zero waits nowhere, so initialization fails unless the client is already ready, and the application learns when the client becomes usable from provider events. `None` requests waiting indefinitely: the constructor does not block, and initialization waits without a deadline for the data source to become valid or to fail permanently. Since LaunchDarkly Python SDK 9.18.0 a rejected SDK key is retried rather than treated as a permanent failure, so with `None`, initialization does not complete while the key is rejected.
-
-`api.set_provider` registers the provider without waiting for it to initialize, so the first evaluations may use fallback values while the LaunchDarkly client is still connecting. Use `api.set_provider_and_wait` instead when the application needs registration to block until initialization has succeeded or failed.
-
 Refer to the [SDK reference guide](https://docs.launchdarkly.com/sdk/server-side/python) for instructions on getting started with using the SDK.
 
 For information on using the OpenFeature client please refer to the [OpenFeature Documentation](https://docs.openfeature.dev/docs/reference/concepts/evaluation-api/).
+
+### Initialization
+
+#### Wait with a timeout (recommended)
+
+Pass a positive `start_wait` in seconds to `LaunchDarklyProvider` (the default is five seconds). The constructor waits up to that long for the LaunchDarkly client to become ready. With OpenFeature Python SDK 0.10.0 or later, use `api.set_provider_and_wait` to get the initialization result before proceeding. This call does not wait for the timeout again; it raises `ProviderNotReadyError` if the client is not ready.
+
+```python
+import logging
+
+from ld_openfeature import Config, LaunchDarklyProvider
+from openfeature import api
+from openfeature.exception import ProviderNotReadyError
+
+provider = LaunchDarklyProvider(Config("sdk-key"), start_wait=5)
+try:
+    api.set_provider_and_wait(provider)
+except ProviderNotReadyError:
+    logging.warning("LaunchDarkly is not ready; flag evaluations may use fallback values.")
+```
+
+If startup should not wait at all, use `start_wait=0` and `api.set_provider`. Changing the registration call alone does not skip the wait in the constructor. If the client is not ready yet, OpenFeature reports `PROVIDER_ERROR`, then `PROVIDER_READY` if the client becomes ready later. Evaluations may return fallback values until then.
+
+#### Wait without a timeout (not recommended)
+
+Passing `start_wait=None` skips the wait in the constructor. Instead, initialization waits without a deadline for the LaunchDarkly data source to become valid or fail permanently. In this mode, `api.set_provider_and_wait` can block application startup indefinitely:
+
+```python
+from ld_openfeature import Config, LaunchDarklyProvider
+from openfeature import api
+
+provider = LaunchDarklyProvider(Config("sdk-key"), start_wait=None)
+api.set_provider_and_wait(provider)
+```
+
+**LaunchDarkly never recommends waiting indefinitely.** If LaunchDarkly is unreachable or the SDK key is rejected, the SDK can keep retrying without becoming ready, leaving your application unable to finish starting. A finite timeout lets your application continue with fallback flag values while the SDK retries. See LaunchDarkly's [guidance on not waiting indefinitely](https://launchdarkly.com/docs/sdk/server-side/node-js#promises-and-async).
 
 ## OpenFeature Specific Considerations
 
